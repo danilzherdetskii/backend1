@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Osobný asynchrónny správca študijných zadaní</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+        }
+        body {
+            background-color: #eef2f6;
+            color: #1e293b;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .card {
+            background: #ffffff;
+            border: 1px solid #dbe3ec;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        }
+        h1 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 4px;
+        }
+        h2 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 14px;
+        }
+        .subtitle {
+            font-size: 12.5px;
+            color: #64748b;
+            margin-bottom: 14px;
+        }
+        .top-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 12px;
+        }
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+        }
+        input, select, textarea {
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 13.5px;
+            color: #0f172a;
+            background: #fff;
+            outline: none;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        textarea {
+            resize: vertical;
+            min-height: 62px;
+        }
+        .status-pill {
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 700;
+            border: 1px solid transparent;
+        }
+        .status-online {
+            background: #dcfce7;
+            color: #166534;
+            border-color: #86efac;
+        }
+        .status-offline {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #fcd34d;
+        }
+        button {
+            border: none;
+            border-radius: 8px;
+            padding: 9px 15px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+        }
+        button:hover {
+            opacity: 0.92;
+        }
+        .btn-dark {
+            background: #1e293b;
+            color: #fff;
+        }
+        .btn-primary {
+            background: #1d4ed8;
+            color: #fff;
+        }
+        .btn-danger {
+            background: #b91c1c;
+            color: #fff;
+        }
+        .btn-light {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        .btn-full {
+            width: 100%;
+            padding: 11px;
+            font-size: 14px;
+        }
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 18px;
+            align-items: start;
+        }
+        @media (max-width: 960px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .col-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .form-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .cat-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .cat-row input {
+            flex: 1;
+        }
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+        }
+        .agenda-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .agenda-header h2 {
+            margin-bottom: 0;
+        }
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            color: #475569;
+            cursor: pointer;
+        }
+        .task-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 13px 15px;
+            margin-bottom: 10px;
+            background: #f8fafc;
+        }
+        .task-item.deleted {
+            opacity: 0.65;
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+        .task-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 7px;
+        }
+        .task-title {
+            font-weight: 700;
+            font-size: 15px;
+            color: #0f172a;
+        }
+        .task-desc {
+            font-size: 12.5px;
+            color: #475569;
+            margin-bottom: 8px;
+        }
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+        .b-synced { background: #dcfce7; color: #166534; }
+        .b-pending { background: #fef3c7; color: #92400e; }
+        .b-deleted { background: #fee2e2; color: #991b1b; }
+        .b-status { background: #e2e8f0; color: #334155; }
+        .b-prio-nizka { background: #f1f5f9; color: #475569; }
+        .b-prio-stredna { background: #e0e7ff; color: #3730a3; }
+        .b-prio-vysoka { background: #ffedd5; color: #9a3412; }
+        .b-prio-kriticka { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+        .b-cat { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+        .task-meta {
+            font-size: 11.5px;
+            color: #64748b;
+            line-height: 1.45;
+        }
+        .audit-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+        .audit-header h2 {
+            margin-bottom: 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+        th {
+            text-align: left;
+            padding: 8px 6px;
+            border-bottom: 2px solid #e2e8f0;
+            color: #475569;
+            font-weight: 700;
+        }
+        td {
+            padding: 8px 6px;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: top;
+        }
+        tr.conflict-row {
+            background-color: #fef9c3;
+        }
+        .snapshot-box {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            color: #334155;
+            word-break: break-all;
+            max-width: 240px;
+        }
+        .console-box {
+            background: #0f172a;
+            color: #60a5fa;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            padding: 14px;
+            border-radius: 8px;
+            min-height: 90px;
+            max-height: 210px;
+            overflow-y: auto;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Horný ovládací panel -->
+    <div class="card">
+        <h1>Osobný asynchrónny správca študijných zadaní</h1>
+        <div class="subtitle">ArchiMate: AC.01 Klientska aplikácia + AC.02 Lokálne úložisko + AC.03 Sync modul &rarr; AC.04 Server (SQLite DB)</div>
+        <div class="top-controls">
+            <div class="field-group">
+                <label for="deviceSelect">Zariadenie (D.01 / last_device_id)</label>
+                <select id="deviceSelect" onchange="onDeviceChange()">
+                    <option value="Notebook-macOS">Notebook-macOS (AC.01a)</option>
+                    <option value="Mobil-iOS">Mobil-iOS (AC.01b)</option>
+                    <option value="Desktop-Win">Desktop-Win (AC.01a)</option>
+                </select>
+            </div>
+            <div id="connectionBadge" class="status-pill status-online">&bull; ONLINE (Server + SQLite DB)</div>
+            <button id="offlineBtn" class="btn-dark" onclick="toggleManualOffline()">Simulovať výpadok siete</button>
+            <button class="btn-primary" onclick="runSync(true)">Synchronizovať (F.03 &rarr; F.04)</button>
+        </div>
+    </div>
+
+    <div class="main-grid">
+        <!-- Ľavý stĺpec: Formulár + Lokálna agenda -->
+        <div class="col-stack">
+            <div class="card">
+                <h2 id="formTitle">Nové študijné zadanie (UC.02 / AF.01)</h2>
+                <div id="validationBox" class="alert-error"></div>
+
+                <div class="form-stack">
+                    <input type="hidden" id="editingTaskId" value="">
+
+                    <div class="field-group">
+                        <label for="taskTitle">Názov zadania (D.09, povinné 1–200 znakov) *</label>
+                        <input type="text" id="taskTitle" placeholder="Napr. Dokončiť dokumentáciu W3">
+                    </div>
+
+                    <div class="field-group">
+                        <label for="taskDesc">Opis zadania (D.10)</label>
+                        <textarea id="taskDesc" placeholder="Voliteľný podrobný opis..."></textarea>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label for="taskCategory">Kategória / Predmet (D.08 – Category)</label>
+                            <select id="taskCategory"></select>
+                        </div>
+                        <div class="field-group">
+                            <label for="taskDeadline">Termín dokončenia (D.13 &rarr; CalDAV / SMTP)</label>
+                            <input type="datetime-local" id="taskDeadline">
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label for="taskStatus">Stav zadania (D.11)</label>
+                            <select id="taskStatus">
+                                <option value="Nové" selected>Nové</option>
+                                <option value="Rozpracované">Rozpracované</option>
+                                <option value="Dokončené">Dokončené</option>
+                                <option value="Zrušené">Zrušené</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label for="taskPriority">Priorita (D.12)</label>
+                            <select id="taskPriority">
+                                <option value="Nízka">Nízka</option>
+                                <option value="Stredná" selected>Stredná</option>
+                                <option value="Vysoká">Vysoká</option>
+                                <option value="Kritická">Kritická</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-primary btn-full" onclick="saveTask()">Uložiť do lokálnej DB (AC.02 &rarr; F.01)</button>
+                        <button id="cancelEditBtn" class="btn-light" style="display: none;" onclick="resetForm()">Zrušiť</button>
+                    </div>
+
+                    <div class="cat-row">
+                        <input type="text" id="newCategoryName" placeholder="Nový predmet / kategória (DO.04)...">
+                        <button class="btn-light" onclick="addCategory()">+ Pridať kategóriu</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="agenda-header">
+                    <h2>Lokálna agenda v zariadení (AC.02 – DO.01)</h2>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="showDeletedCheck" onchange="renderTasks()">
+                        Zobraziť vymazané (Tombstone / deleted_at)
+                    </label>
+                </div>
+                <div id="taskListContainer"></div>
+            </div>
+        </div>
+
+        <!-- Pravý stĺpec: Sync_Log + Integračný adaptér -->
+        <div class="col-stack">
+            <div class="card">
+                <div class="audit-header">
+                    <h2>Audit synchronizácie na serveri (Tabuľka Sync_Log – LDM)</h2>
+                    <button class="btn-danger btn-sm" onclick="resetServerData()">Resetovať dáta</button>
+                </div>
+                <div class="subtitle">Zaznamenáva operácie v reálnej SQLite DB a archivuje porazené verzie (loser_snapshot) pri konfliktoch LWW (AF.02).</div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Čas / Zariadenie</th>
+                            <th>Entita (UUID)</th>
+                            <th>Operácia / Stav</th>
+                            <th>loser_snapshot (JSON)</th>
+                        </tr>
+                        </thead>
+                        <tbody id="syncLogBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Integračný adaptér (AC.05 &rarr; AI.04 CalDAV / SMTP)</h2>
+                <div class="subtitle">Simulovaný výstup pre AC.07 Externý kalendár (Google) a AC.08 E-mail (MS Outlook) pri zadaniach s termínom.</div>
+                <div id="adapterConsole" class="console-box">Čakám na synchronizáciu zadania s termínom dokončenia...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DEFAULT_CAT = {
+        idCategory: "00000000-0000-0000-0000-000000000010",
+        nazov: "Predvolená kategória",
+        popis: "Východisková kategória študenta",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        deletedAt: null,
+        lastDeviceId: "SYSTEM",
+        pendingSync: false
+    };
+
+    let manualOffline = false;
+    let isServerReachable = true;
+    let isSyncing = false;
+
+    function getDeviceId() {
+        return document.getElementById("deviceSelect").value;
+    }
+
+    function tasksStorageKey(devId) {
+        return `swi1_proto_${devId}_tasks`;
+    }
+
+    function catsStorageKey(devId) {
+        return `swi1_proto_${devId}_cats`;
+    }
+
+    function generateUUIDv4() {
+        if (window.crypto && crypto.randomUUID) {
+            return crypto.randomUUID();
+        }
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+            const r = Math.random() * 16 | 0;
+            const v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    }
+
+    function loadTasks() {
+        const raw = localStorage.getItem(tasksStorageKey(getDeviceId()));
+        return raw ? JSON.parse(raw) : [];
+    }
+
+    function saveTasksLocal(tasks) {
+        localStorage.setItem(tasksStorageKey(getDeviceId()), JSON.stringify(tasks));
+    }
+
+    function loadCategories() {
+        const raw = localStorage.getItem(catsStorageKey(getDeviceId()));
+        const list = raw ? JSON.parse(raw) : [];
+        if (!list.some(c => c.idCategory === DEFAULT_CAT.idCategory)) {
+            list.unshift({ ...DEFAULT_CAT });
+        }
+        return list;
+    }
+
+    function saveCategoriesLocal(cats) {
+        localStorage.setItem(catsStorageKey(getDeviceId()), JSON.stringify(cats));
+    }
+
+    function showValidation(msg) {
+        const box = document.getElementById("validationBox");
+        if (!msg) {
+            box.style.display = "none";
+            box.textContent = "";
+        } else {
+            box.style.display = "block";
+            box.textContent = msg;
+        }
+    }
+
+    function renderCategorySelect() {
+        const select = document.getElementById("taskCategory");
+        const currentVal = select.value;
+        const cats = loadCategories().filter(c => !c.deletedAt);
+        select.innerHTML = "";
+        cats.forEach(c => {
+            const opt = document.createElement("option");
+            opt.value = c.idCategory;
+            opt.textContent = c.nazov;
+            select.appendChild(opt);
+        });
+        if (currentVal && cats.some(c => c.idCategory === currentVal)) {
+            select.value = currentVal;
+        }
+    }
+
+    function addCategory() {
+        const input = document.getElementById("newCategoryName");
+        const name = input.value.trim();
+        if (!name || name.length > 100) {
+            showValidation("Validačná chyba (AF.01 / D.17): Názov kategórie musí obsahovať 1 až 100 znakov.");
+            return;
+        }
+        showValidation(null);
+        const cats = loadCategories();
+        const newCat = {
+            idCategory: generateUUIDv4(),
+            nazov: name,
+            popis: "",
+            updatedAt: new Date().toISOString(),
+            deletedAt: null,
+            lastDeviceId: getDeviceId(),
+            pendingSync: true
+        };
+        cats.push(newCat);
+        saveCategoriesLocal(cats);
+        input.value = "";
+        renderCategorySelect();
+        document.getElementById("taskCategory").value = newCat.idCategory;
+        if (!manualOffline) {
+            runSync(false);
+        }
+    }
+
+    function saveTask() {
+        const title = document.getElementById("taskTitle").value.trim();
+        const desc = document.getElementById("taskDesc").value.trim();
+        const catId = document.getElementById("taskCategory").value || DEFAULT_CAT.idCategory;
+        const deadlineRaw = document.getElementById("taskDeadline").value;
+        const status = document.getElementById("taskStatus").value;
+        const priority = document.getElementById("taskPriority").value;
+        const editingId = document.getElementById("editingTaskId").value;
+
+        const allowedPriorities = ["Nízka", "Stredná", "Vysoká", "Kritická"];
+        if (title.length < 1 || title.length > 200) {
+            showValidation("Validačná chyba (AF.01 / D.09): Názov zadania musí obsahovať 1 až 200 znakov.");
+            return;
+        }
+        if (!allowedPriorities.includes(priority)) {
+            showValidation("Validačná chyba (AF.01 / D.12): Neplatná hodnota priority.");
+            return;
+        }
+        showValidation(null);
+
+        const deadlineFormatted = deadlineRaw ? deadlineRaw.replace("T", " ") : null;
+        const nowIso = new Date().toISOString();
+        const deviceId = getDeviceId();
+        const tasks = loadTasks();
+
+        if (editingId) {
+            const idx = tasks.findIndex(t => t.idTask === editingId);
+            if (idx !== -1) {
+                tasks[idx] = {
+                    ...tasks[idx],
+                    idCategory: catId,
+                    nazov: title,
+                    popis: desc,
+                    stav: status,
+                    priorita: priority,
+                    terminDokoncenia: deadlineFormatted,
+                    updatedAt: nowIso,
+                    lastDeviceId: deviceId,
+                    pendingSync: true
+                };
+            }
+        } else {
+            tasks.unshift({
+                idTask: generateUUIDv4(),
+                idCategory: catId,
+                nazov: title,
+                popis: desc,
+                stav: status,
+                priorita: priority,
+                terminDokoncenia: deadlineFormatted,
+                updatedAt: nowIso,
+                deletedAt: null,
+                lastDeviceId: deviceId,
+                pendingSync: true
+            });
+        }
+
+        saveTasksLocal(tasks);
+        resetForm();
+        renderTasks();
+
+        if (!manualOffline) {
+            runSync(false);
+        }
+    }
+
+    function editTask(idTask) {
+        const task = loadTasks().find(t => t.idTask === idTask);
+        if (!task) return;
+        document.getElementById("formTitle").textContent = "Upraviť študijné zadanie (UC.03 / AF.01)";
+        document.getElementById("editingTaskId").value = task.idTask;
+        document.getElementById("taskTitle").value = task.nazov;
+        document.getElementById("taskDesc").value = task.popis || "";
+        document.getElementById("taskCategory").value = task.idCategory || DEFAULT_CAT.idCategory;
+        document.getElementById("taskDeadline").value = task.terminDokoncenia ? task.terminDokoncenia.replace(" ", "T") : "";
+        document.getElementById("taskStatus").value = task.stav;
+        document.getElementById("taskPriority").value = task.priorita;
+        document.getElementById("cancelEditBtn").style.display = "inline-block";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetForm() {
+        document.getElementById("formTitle").textContent = "Nové študijné zadanie (UC.02 / AF.01)";
+        document.getElementById("editingTaskId").value = "";
+        document.getElementById("taskTitle").value = "";
+        document.getElementById("taskDesc").value = "";
+        document.getElementById("taskDeadline").value = "";
+        document.getElementById("taskStatus").value = "Nové";
+        document.getElementById("taskPriority").value = "Stredná";
+        document.getElementById("cancelEditBtn").style.display = "none";
+        showValidation(null);
+    }
+
+    function deleteTask(idTask) {
+        const tasks = loadTasks();
+        const idx = tasks.findIndex(t => t.idTask === idTask);
+        if (idx === -1) return;
+        const nowIso = new Date().toISOString();
+        tasks[idx].deletedAt = nowIso;
+        tasks[idx].updatedAt = nowIso;
+        tasks[idx].lastDeviceId = getDeviceId();
+        tasks[idx].pendingSync = true;
+        saveTasksLocal(tasks);
+        renderTasks();
+        if (!manualOffline) {
+            runSync(false);
+        }
+    }
+
+    function priorityBadgeClass(prio) {
+        if (prio === "Kritická") return "b-prio-kriticka";
+        if (prio === "Vysoká") return "b-prio-vysoka";
+        if (prio === "Nízka") return "b-prio-nizka";
+        return "b-prio-stredna";
+    }
+
+    function renderTasks() {
+        const container = document.getElementById("taskListContainer");
+        const showDeleted = document.getElementById("showDeletedCheck").checked;
+        const cats = loadCategories();
+        const catMap = {};
+        cats.forEach(c => catMap[c.idCategory] = c.nazov);
+
+        const tasks = loadTasks().filter(t => showDeleted ? true : !t.deletedAt);
+        if (tasks.length === 0) {
+            container.innerHTML = `<div class="task-meta">Žiadne zadania v lokálnej agende tohto zariadenia.</div>`;
+            return;
+        }
+
+        container.innerHTML = tasks.map(t => {
+            const catName = catMap[t.idCategory] || "Predvolená kategória";
+            const syncBadge = t.deletedAt
+                ? `<span class="badge b-deleted">DELETED (Tombstone)</span>`
+                : (t.pendingSync
+                    ? `<span class="badge b-pending">pending_sync</span>`
+                    : `<span class="badge b-synced">SYNCED</span>`);
+            const actions = t.deletedAt
+                ? ""
+                : `<div style="display:flex; gap:6px;">
+                     <button class="btn-light btn-sm" onclick="editTask('${t.idTask}')">Upraviť</button>
+                     <button class="btn-danger btn-sm" onclick="deleteTask('${t.idTask}')">Odstrániť</button>
+                   </div>`;
+            return `
+                <div class="task-item ${t.deletedAt ? 'deleted' : ''}">
+                    <div class="task-top">
+                        <div class="task-title">${escapeHtml(t.nazov)}</div>
+                        ${actions}
+                    </div>
+                    ${t.popis ? `<div class="task-desc">${escapeHtml(t.popis)}</div>` : ""}
+                    <div class="badges">
+                        ${syncBadge}
+                        <span class="badge b-status">${escapeHtml(t.stav)}</span>
+                        <span class="badge ${priorityBadgeClass(t.priorita)}">Priorita: ${escapeHtml(t.priorita)}</span>
+                        <span class="badge b-cat">${escapeHtml(catName)}</span>
+                    </div>
+                    <div class="task-meta">
+                        UUID: ${t.idTask} | Zariadenie: <strong>${escapeHtml(t.lastDeviceId)}</strong><br>
+                        updated_at: ${t.updatedAt}${t.terminDokoncenia ? ` | Termín: <strong>${escapeHtml(t.terminDokoncenia)}</strong>` : ""}
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function updateConnectionUI(online) {
+        const badge = document.getElementById("connectionBadge");
+        const btn = document.getElementById("offlineBtn");
+        if (online) {
+            badge.className = "status-pill status-online";
+            badge.innerHTML = "&bull; ONLINE (Server + SQLite DB)";
+            btn.textContent = "Simulovať výpadok siete";
+        } else {
+            badge.className = "status-pill status-offline";
+            badge.innerHTML = "&bull; OFFLINE (Lokálna fronta AC.02)";
+            btn.textContent = "Obnoviť sieť (Online)";
+        }
+    }
+
+    function toggleManualOffline() {
+        manualOffline = !manualOffline;
+        if (manualOffline) {
+            updateConnectionUI(false);
+        } else {
+            checkHealthAndAutoSync();
+        }
+    }
+
+    async function checkHealthAndAutoSync() {
+        if (manualOffline) {
+            updateConnectionUI(false);
+            return;
+        }
+        try {
+            const res = await fetch("/api/health", { cache: "no-store" });
+            if (res.ok) {
+                isServerReachable = true;
+                updateConnectionUI(true);
+                const pendingTasks = loadTasks().some(t => t.pendingSync);
+                const pendingCats = loadCategories().some(c => c.pendingSync);
+                if (pendingTasks || pendingCats) {
+                    await runSync(false);
+                } else {
+                    await fetchServerState();
+                }
+            } else {
+                isServerReachable = false;
+                updateConnectionUI(false);
+            }
+        } catch (e) {
+            isServerReachable = false;
+            updateConnectionUI(false);
+        }
+    }
+
+    async function runSync(manualClick) {
+        if (manualOffline || !isServerReachable) {
+            if (manualClick) {
+                alert("Aplikácia je v OFFLINE režime. Zmeny sú bezpečne uložené v lokálnej fronte (pending_sync = true).");
+            }
+            return;
+        }
+        if (isSyncing) return;
+        isSyncing = true;
+        try {
+            const devId = getDeviceId();
+            const pendingTasks = loadTasks().filter(t => t.pendingSync);
+            const pendingCats = loadCategories().filter(c => c.pendingSync);
+
+            const res = await fetch("/api/sync", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    deviceId: devId,
+                    lastSync: new Date().toISOString(),
+                    tasks: pendingTasks,
+                    categories: pendingCats
+                })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data.winningCategories)) {
+                    const mergedCats = data.winningCategories.map(c => ({ ...c, pendingSync: false }));
+                    saveCategoriesLocal(mergedCats);
+                    renderCategorySelect();
+                }
+                if (Array.isArray(data.winningTasks)) {
+                    const mergedTasks = data.winningTasks.map(t => ({ ...t, pendingSync: false }));
+                    saveTasksLocal(mergedTasks);
+                    renderTasks();
+                }
+                await fetchServerState();
+            }
+        } finally {
+            isSyncing = false;
+        }
+    }
+
+    async function fetchServerState() {
+        if (manualOffline) return;
+        try {
+            const res = await fetch("/api/state", { cache: "no-store" });
+            if (!res.ok) return;
+            const state = await res.json();
+
+            // Doplnenie nových položiek zo servera, ak klient nemá neodoslané zmeny pre dané ID
+            if (Array.isArray(state.categories)) {
+                const localCats = loadCategories();
+                const pendingCatIds = new Set(localCats.filter(c => c.pendingSync).map(c => c.idCategory));
+                const nextCats = localCats.filter(c => pendingCatIds.has(c.idCategory));
+                state.categories.forEach(sc => {
+                    if (!pendingCatIds.has(sc.idCategory)) {
+                        nextCats.push({ ...sc, pendingSync: false });
+                    }
+                });
+                saveCategoriesLocal(nextCats);
+                renderCategorySelect();
+            }
+
+            if (Array.isArray(state.tasks)) {
+                const localTasks = loadTasks();
+                const pendingTaskIds = new Set(localTasks.filter(t => t.pendingSync).map(t => t.idTask));
+                const nextTasks = localTasks.filter(t => pendingTaskIds.has(t.idTask));
+                state.tasks.forEach(st => {
+                    if (!pendingTaskIds.has(st.idTask)) {
+                        nextTasks.push({ ...st, pendingSync: false });
+                    }
+                });
+                saveTasksLocal(nextTasks);
+                renderTasks();
+            }
+
+            renderSyncLogs(state.syncLogs || []);
+            renderAdapterLogs(state.integrationLogs || []);
+        } catch (e) {
+            // ignorovať pri výpadku siete
+        }
+    }
+
+    function renderSyncLogs(logs) {
+        const tbody = document.getElementById("syncLogBody");
+        if (logs.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="task-meta">Zatiaľ žiadne synchronizačné záznamy v tabuľke sync_log.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = logs.map(l => {
+            const isConflict = l.operation === "CONFLICT_LWW";
+            const timePart = (l.syncedAt || "").substring(11, 19);
+            const shortId = (l.entityId || "").substring(0, 8) + "...";
+            const statusColor = isConflict ? "#b91c1c" : "#15803d";
+            return `
+                <tr class="${isConflict ? 'conflict-row' : ''}">
+                    <td>${escapeHtml(timePart)}<br><strong>${escapeHtml(l.deviceId)}</strong></td>
+                    <td>${escapeHtml(l.entityType)}<br><span style="color:#64748b">${escapeHtml(shortId)}</span></td>
+                    <td><strong>${escapeHtml(l.operation)}</strong><br><span style="color:${statusColor};font-weight:700">${escapeHtml(l.syncStatus)}</span></td>
+                    <td><div class="snapshot-box">${l.loserSnapshot ? escapeHtml(l.loserSnapshot) : "&mdash;"}</div></td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    function renderAdapterLogs(logs) {
+        const box = document.getElementById("adapterConsole");
+        if (!logs || logs.length === 0) {
+            box.textContent = "Čakám na synchronizáciu zadania s termínom dokončenia...";
+            return;
+        }
+        box.innerHTML = logs.map(line => `<div>${escapeHtml(line)}</div>`).join("");
+    }
+
+    async function resetServerData() {
+        if (!confirm("Naozaj chcete vymazať všetky testovacie dáta na serveri aj v prehliadači?")) {
+            return;
+        }
+        try {
+            await fetch("/api/reset", { method: "POST" });
+        } catch (e) {}
+        ["Notebook-macOS", "Mobil-iOS", "Desktop-Win"].forEach(dev => {
+            localStorage.removeItem(tasksStorageKey(dev));
+            localStorage.removeItem(catsStorageKey(dev));
+        });
+        resetForm();
+        renderCategorySelect();
+        renderTasks();
+        await fetchServerState();
+    }
+
+    function onDeviceChange() {
+        resetForm();
+        renderCategorySelect();
+        renderTasks();
+        checkHealthAndAutoSync();
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return "";
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    // Inicializácia po načítaní stránky
+    renderCategorySelect();
+    renderTasks();
+    checkHealthAndAutoSync();
+    setInterval(checkHealthAndAutoSync, 2500);
+</script>
+</body>
+</html>
